@@ -117,7 +117,7 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mut);font-siz
 </head>
 <body>
 <nav class="top"><div class="wrap"><b>Module 2 Physics · B1</b>
-<a href="#home" data-nav="home">Course</a><a href="#mock" data-nav="mock">Mock exam</a><a href="#rules" data-nav="rules">Exam rules</a></div></nav>
+<a href="#home" data-nav="home">Course</a><a href="#pp" data-nav="pp">Past papers</a><a href="#mock" data-nav="mock">Mock exam</a><a href="#rules" data-nav="rules">Exam rules</a></div></nav>
 <main id="view">
 <section class="hero band"><div class="wrap"><div><h1>Module 2 Physics for the B1 licence</h1><p class="lead">Loading the course…</p></div></div></section>
 </main>
@@ -132,7 +132,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const L3='ABC';
 const KIND={M:['Memorise','t-M'],F:['Formula / calculation','t-F'],U:['Understanding','t-U']};
 const CH=LESSONS.map(c=>({id:c.id,num:c.num,title:c.title}));
-let Q=[],byCh={};
+let Q=[],byCh={},PPQ=[],byPP={},QALL={};
+const qsOf=L=>(L.pp?byPP:byCh)[L.num]||[];const fk=L=>(L.pp?'pp':'')+L.num;const kOf=L=>(L.pp?'pp':'c')+L.id.replace('-','');
 const store={get(k,d){try{const v=localStorage.getItem('m2b1.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('m2b1.'+k,JSON.stringify(v))}catch(e){}}};
 let state={};
 function initState(d){state=d&&typeof d==='object'?d:{};state.ans=state.ans||store.get('ans',{});state.mock=state.mock||store.get('mock',null);state.hist=state.hist||store.get('hist',[]);}
@@ -167,7 +168,7 @@ function home(){
   <span class="note">This course follows the official EASA Part-66 / GCAA CAR-66 Module 2 syllabus. It is aligned with your Fujairah Aviation Academy Module 2 notes (Issue 4, June 2024), with the book errors corrected.</span>
   <div class="figs"><div><b>52</b>questions in the B1 exam</div><div><b>65</b>minutes allowed</div><div><b>75%</b>needed to pass</div><div><b>3</b>options per question</div></div></div>
   <div>${AIRFOIL}</div></div></section>
-  <section class="band"><div class="wrap"><h2>Your course</h2>${last?`<p class="muted">Last mock exam: <b class="${last.p>=75?'pass':'fail'}">${last.p}%</b> on ${esc(last.d)}.</p>`:''}<div class="chs">${rows}</div></div></section>
+  <section class="band"><div class="wrap"><h2>Your course</h2>${last?`<p class="muted">Last mock exam: <b class="${last.p>=75?'pass':'fail'}">${last.p}%</b> on ${esc(last.d)}.</p>`:''}<div class="chs">${rows}</div><p style="margin-top:18px"><a class="btn" href="#pp">Past papers: ${PPQ.length} practice test questions by chapter</a></p></div></section>
   <section class="band" style="background:var(--card)"><div class="wrap"><h2>How to study each chapter</h2>
   <div class="steps"><div><b>1. Lesson</b>Read it like a class. Each block tells you whether to memorise it, learn it as a formula, or understand it.</div><div><b>2. Question sheet</b>Answer every question alone. Nothing is marked while you work.</div><div><b>3. Answer sheet</b>Mark your sheet, then read why each right answer is right and why each wrong option is wrong.</div><div><b>4. Mock exam</b>52 mixed questions against a 65-minute clock. Aim for 85% or more to have a safe margin over 75%.</div></div>
   <div class="tags"><span class="tag t-M">Memorise</span><span class="tag t-F">Formula / calculation</span><span class="tag t-U">Understanding</span><span class="tag t-trap">Exam trap</span><span class="tag t-ex">Worked example</span></div></div></section>`;
@@ -192,21 +193,21 @@ function lesson(L){const k='c'+L.id.replace('-','');
   `<div class="sec"><a class="btn pri" href="#${k}-questions">Start the question sheet (${(byCh[L.num]||[]).length} questions)</a></div></div>`;
 }
 let filt={};
-function secChips(L,mode){const qs=byCh[L.num]||[];const secs=[...new Set(qs.map(q=>q.sec))];const f=filt[L.num+mode]||'all';
+function secChips(L,mode){const qs=qsOf(L);const secs=[...new Set(qs.map(q=>q.sec))];const f=filt[fk(L)+mode]||'all';
   const extra=mode==='answers'?[['wrong','My wrong answers'],['blank','Unanswered']]:[];
-  return `<div class="chips">${[['all','All']].concat(secs.length>1?secs.map(s=>[s,s]):[]).concat(extra).map(([v,n])=>`<button class="chip" data-f="${v}" data-m="${mode}" data-c="${L.num}" aria-pressed="${f===v}">${n}</button>`).join('')}</div>`;
+  return `<div class="chips">${[['all','All']].concat(secs.length>1?secs.map(s=>[s,s]):[]).concat(extra).map(([v,n])=>`<button class="chip" data-f="${v}" data-m="${mode}" data-c="${fk(L)}" aria-pressed="${f===v}">${n}</button>`).join('')}</div>`;
 }
-function pick(L,mode){const qs=byCh[L.num]||[];const f=filt[L.num+mode]||'all';
+function pick(L,mode){const qs=qsOf(L);const f=filt[fk(L)+mode]||'all';
   return qs.filter(q=>f==='all'||q.sec===f||(f==='wrong'&&state.ans[q.id]!=null&&state.ans[q.id]!==q.a)||(f==='blank'&&state.ans[q.id]==null));}
 function qcard(q,i,name){const k=KIND[q.k];
-  return `<div class="qcard" id="q-${q.id}"><div class="qn"><b>Q${i+1}</b><span>${q.sec}</span><span class="tag ${k[1]}">${k[0]}</span></div><p class="qs">${esc(q.s)}</p>
+  return `<div class="qcard" id="q-${q.id}"><div class="qn"><b>Q${i+1}</b><span>${q.sec}</span>${q.n?`<span class="muted">Paper Q${q.n}</span>`:''}<span class="tag ${k[1]}">${k[0]}</span></div><p class="qs">${esc(q.s)}</p>
   ${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="${name}" value="${j}" data-q="${q.id}" ${state.ans[q.id]===j?'checked':''}><span class="l">${L3[j]}</span><span>${esc(o)}</span></label>`).join('')}</div>`;
 }
-function questions(L){const k='c'+L.id.replace('-','');const qs=byCh[L.num]||[];const list=pick(L,'questions');
+function questions(L){const k=kOf(L);const qs=qsOf(L);const list=pick(L,'questions');
   const done=qs.filter(q=>state.ans[q.id]!=null).length;
-  return chHead(L,'questions')+`<p class="muted" style="max-width:80ch">Answer on your own. Nothing is marked here; your choices are saved as you go. When you are ready, mark the sheet and go to the answer sheet.</p>${secChips(L,'questions')}
+  return (L.pp?ppHead(L,'questions'):chHead(L,'questions'))+`<p class="muted" style="max-width:80ch">Answer on your own. Nothing is marked here; your choices are saved as you go. When you are ready, mark the sheet and go to the answer sheet.</p>${secChips(L,'questions')}
   ${list.map(q=>qcard(q,qs.indexOf(q),'a-'+q.id)).join('')}</div>
-  <div class="dock"><div class="wrap"><span><b id="done">${done}</b> / ${qs.length} answered</span><a class="btn pri" href="#${k}-answers">Mark my sheet</a><button class="btn" id="reset" data-c="${L.num}">Clear my answers</button></div></div>`;
+  <div class="dock"><div class="wrap"><span><b id="done">${done}</b> / ${qs.length} answered</span><a class="btn pri" href="#${k}-answers">Mark my sheet</a><button class="btn" id="reset" data-c="${L.num}" data-pp="${L.pp?1:''}">Clear my answers</button></div></div>`;
 }
 function scoreBox(qs){const ans=qs.filter(q=>state.ans[q.id]!=null);const right=ans.filter(q=>state.ans[q.id]===q.a).length;
   if(!ans.length)return `<div class="score"><b class="big">–</b><div>You have not answered any questions in this chapter yet. You can still read every answer and explanation below.</div></div>`;
@@ -215,16 +216,31 @@ function scoreBox(qs){const ans=qs.filter(q=>state.ans[q.id]!=null);const right=
   ${secs.length>1?secs.map(s=>{const a=ans.filter(q=>q.sec===s);const r=a.filter(q=>state.ans[q.id]===q.a).length;const pp=pct(r,a.length);return `<div class="brow"><span>${s}</span><div class="bar score ${pp<75?'low':''}"><i style="width:${a.length?pp:0}%"></i></div><span>${a.length?pp+'%':'–'}</span></div>`}).join(''):''}</div></div>`;
 }
 function explain(q,mine){
-  return `<div class="why"><p><b>Answer ${L3[q.a]}.</b> ${esc(q.w)}</p>${q.o.map((o,j)=>j===q.a?'':`<p class="wr"><b>${L3[j]} is wrong:</b> ${esc(q.r[j])}</p>`).join('')}</div>`;
+  return `<div class="why"><p><b>Answer ${L3[q.a]}.</b> ${esc(q.w)}</p>${q.o.map((o,j)=>j===q.a?'':`<p class="wr"><b>${L3[j]} is wrong:</b> ${esc(q.r[j])}</p>`).join('')}${q.nt?`<div class="blk b-trap" style="margin-top:10px"><h4>${q.pk&&q.pk!==L3[q.a]?`Answer key corrected (paper says ${q.pk})`:'Note on this question'}</h4><p style="margin:0">${esc(q.nt)}</p></div>`:''}</div>`;
 }
 function acard(q,i){const mine=state.ans[q.id];const k=KIND[q.k];
-  return `<div class="qcard"><div class="qn"><b>Q${i+1}</b><span>${q.sec}</span><span class="tag ${k[1]}">${k[0]}</span>${mine==null?'<span>Not answered</span>':mine===q.a?'<b class="pass">Correct</b>':'<b class="fail">Wrong</b>'}</div><p class="qs">${esc(q.s)}</p>
+  return `<div class="qcard"><div class="qn"><b>Q${i+1}</b><span>${q.sec}</span>${q.n?`<span class="muted">Paper Q${q.n}</span>`:''}<span class="tag ${k[1]}">${k[0]}</span>${mine==null?'<span>Not answered</span>':mine===q.a?'<b class="pass">Correct</b>':'<b class="fail">Wrong</b>'}</div><p class="qs">${esc(q.s)}</p>
   ${q.o.map((o,j)=>`<div class="opt ${j===q.a?'ok':mine===j?'no':''}" style="cursor:default"><span class="l">${L3[j]}</span><span>${esc(o)}${mine===j&&j!==q.a?' <i class="muted">(your answer)</i>':''}</span></div>`).join('')}${explain(q,mine)}</div>`;
 }
-function answers(L){const k='c'+L.id.replace('-','');const qs=byCh[L.num]||[];const list=pick(L,'answers');
-  return chHead(L,'answers')+scoreBox(qs)+secChips(L,'answers')+(list.length?list.map(q=>acard(q,qs.indexOf(q))).join(''):'<p class="muted">Nothing to show for this filter.</p>')+`<div class="sec row"><a class="btn" href="#${k}-questions">Back to the question sheet</a><a class="btn pri" href="#mock">Try a mock exam</a></div></div>`;
+function answers(L){const k=kOf(L);const qs=qsOf(L);const list=pick(L,'answers');
+  return (L.pp?ppHead(L,'answers'):chHead(L,'answers'))+scoreBox(qs)+secChips(L,'answers')+(list.length?list.map(q=>acard(q,qs.indexOf(q))).join(''):'<p class="muted">Nothing to show for this filter.</p>')+`<div class="sec row"><a class="btn" href="#${k}-questions">Back to the question sheet</a><a class="btn pri" href="#mock">Try a mock exam</a></div></div>`;
 }
 
+function ppL(id){const L=LESSONS.find(l=>l.id===id);return L?{...L,pp:true}:null}
+function ppHead(L,tab){const k=kOf(L);
+  return `<section class="chhead band"><div class="wrap fade"><p style="margin:0 0 8px"><a href="#pp">Past papers</a> / Chapter ${L.num}</p><h2>Past papers: ${L.num} ${L.title}</h2><p>The questions from your academy's Module 2 practice test that belong to this chapter, in the paper's own order and wording, with the paper's own options. Each one has an explanation, the same as the course questions.</p><p class="note"><b>Syllabus level:</b> ${L.lvl}</p></div></section>
+  <div class="wrap"><div class="tabs" role="tablist">${[['questions','Question sheet'],['answers','Answer sheet']].map(([t,n])=>`<a href="#${k}-${t}" ${t===tab?'aria-current="page"':''}>${n}</a>`).join('')}<a href="#c${L.id.replace('-','')}-lesson">Chapter lesson</a></div>`;
+}
+function ppHome(){const fixed=PPQ.filter(q=>q.pk!==L3[q.a]);const noted=PPQ.filter(q=>q.nt&&q.pk===L3[q.a]);
+  const rows=CH.map(c=>{const qs=byPP[c.num]||[];const done=qs.filter(q=>state.ans[q.id]!=null).length;const right=qs.filter(q=>state.ans[q.id]===q.a).length;const k='pp'+c.id.replace('-','');
+    return `<div class="ch fade"><div class="row" style="justify-content:space-between"><span class="n">${c.num}</span><span class="lvl">${c.num==='2.1'?'Level 1':'Level 2'}</span></div><h3>${c.title}</h3><p>${qs.length} past paper questions</p>
+    <div class="bar" title="answered"><i style="width:${pct(done,qs.length)}%"></i></div><p>${done} answered${done?` · ${pct(right,done)}% correct so far`:''}</p>
+    <div class="row"><a class="btn pri" href="#${k}-questions">Questions</a><a class="btn" href="#${k}-answers">Answers</a></div></div>`}).join('');
+  return `<section class="chhead band"><div class="wrap fade"><h2>Past papers</h2><p class="lead">All ${PPQ.length} questions from the Fujairah Aviation Academy Module 2 Physics practice test, sorted into the five syllabus chapters. Work through the question sheet, then check the answer sheet, where every answer is explained.</p>
+  <p class="note">The paper's answer key was checked question by question. ${fixed.length} answers in the key are wrong; the site marks the correct answer and says what the paper gave (questions ${fixed.map(q=>q.n).join(', ')}). ${noted.length} more carry a note where the expected answer is imprecise. Look for the orange boxes on the answer sheet.</p>
+  <p>Questions keep the paper's own option order and the paper's question number (Paper Q…). The paper's 100-question revision bank was mostly chapter 2.1 material; a few of its questions went to other chapters where they belong in the syllabus.</p></div></section>
+  <section class="band"><div class="wrap"><div class="chs">${rows}</div></div></section>`;
+}
 const MIX={'2.1':4,'2.2':23,'2.3':11,'2.4':7,'2.5':7};
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function newMock(){const ids=[];for(const c in MIX)ids.push(...shuffle(byCh[c]||[]).slice(0,MIX[c]).map(q=>q.id));
@@ -292,20 +308,23 @@ ${[['2.1 Matter',1,1,1,1],['2.2.1 Statics',1,2,1,1],['2.2.2 Kinetics',1,2,1,1],[
 function route(){clearInterval(tick);const h=(location.hash||'#home').slice(1);const v=$('#view');let html='',nav='home';
   const m=h.match(/^c2(\d)-(lesson|questions|answers)$/);
   if(m){const L=LESSONS.find(l=>l.id==='2-'+m[1]);html=L?(m[2]==='lesson'?lesson(L):m[2]==='questions'?questions(L):answers(L)):home();}
+  const pm=h.match(/^pp2(\d)-(questions|answers)$/);
+  if(!m&&pm){const L=ppL('2-'+pm[1]);html=L?(pm[2]==='questions'?questions(L):answers(L)):ppHome();nav='pp';}
+  else if(h==='pp'){html=ppHome();nav='pp';}
   else if(h==='mock'){html=mock();nav='mock';}
   else if(h==='rules'){html=rules();nav='rules';}
-  else html=home();
+  else if(!m)html=home();
   v.innerHTML=html;document.querySelectorAll('[data-nav]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.nav===nav));
   if(h==='mock'&&state.mock&&!state.mock.done){tick=setInterval(()=>{const t=$('#timer');const left=state.mock.end-Date.now();if(left<=0){finishMock();route();return}if(t){t.textContent=fmtT(left);t.classList.toggle('low',left<300000)}},1000)}
 }
 function rerender(keep){const y=scrollY;route();if(keep)scrollTo(0,y)}
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.q){state.ans[t.dataset.q]=+t.value;save();const d=$('#done');if(d){const c=t.dataset.q.slice(0,3);d.textContent=(byCh[c]||[]).filter(q=>state.ans[q.id]!=null).length}}
+  if(t.dataset.q){state.ans[t.dataset.q]=+t.value;save();const d=$('#done');const qq=QALL[t.dataset.q];if(d&&qq){d.textContent=((qq.n?byPP:byCh)[qq.ch]||[]).filter(q=>state.ans[q.id]!=null).length}}
   if(t.dataset.mq){state.mock.ans[t.dataset.mq]=+t.value;save();const b=document.querySelector(`.grid52 button[data-go="${state.mock.cur}"]`);b&&b.classList.add('a');}
 });
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
   if(t.classList.contains('chip')){filt[t.dataset.c+t.dataset.m]=t.dataset.f;rerender(true);return}
-  if(t.id==='reset'){const c=t.dataset.c;if(t.dataset.sure){(byCh[c]||[]).forEach(q=>delete state.ans[q.id]);save();rerender(true)}else{t.dataset.sure=1;t.textContent='Tap again to clear'}return}
+  if(t.id==='reset'){const c=t.dataset.c;if(t.dataset.sure){((t.dataset.pp?byPP:byCh)[c]||[]).forEach(q=>delete state.ans[q.id]);save();rerender(true)}else{t.dataset.sure=1;t.textContent='Tap again to clear'}return}
   if(t.id==='startmock'||t.id==='again'){newMock();route();scrollTo(0,0);return}
   if(t.dataset.go!=null&&state.mock){state.mock.cur=+t.dataset.go;save();route();return}
   if(t.id==='flag'){const id=state.mock.ids[state.mock.cur];state.mock.flag[id]=!state.mock.flag[id];save();route();return}
@@ -318,7 +337,8 @@ addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 async function start(d){
   initState(d);
   try{const r=await fetch('questions.json');Q=await r.json();}catch(err){$('#view').innerHTML='<section class="band"><div class="wrap"><h2>The question bank did not load</h2><p>Reload the page to try again.</p></div></section>';return}
-  byCh={};Q.forEach(q=>(byCh[q.ch]=byCh[q.ch]||[]).push(q));route();
+  try{const r=await fetch('pastpapers.json');PPQ=await r.json();}catch(err){PPQ=[]}
+  byCh={};Q.forEach(q=>(byCh[q.ch]=byCh[q.ch]||[]).push(q));byPP={};PPQ.forEach(q=>(byPP[q.ch]=byPP[q.ch]||[]).push(q));QALL={};Q.concat(PPQ).forEach(q=>QALL[q.id]=q);route();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
